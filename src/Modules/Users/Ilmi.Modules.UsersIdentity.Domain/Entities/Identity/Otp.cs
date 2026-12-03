@@ -25,19 +25,23 @@ public sealed class OtpChallenge
     /// <summary>Encrypted bytes (ciphertext), never Base64 text. Cleared when the challenge is consumed.</summary>
     public byte[]? PendingPayload { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    /// <summary>When a code was last sent for this challenge (creation or the latest resend). Drives the resend cooldown and the request-window limit.</summary>
+    public DateTime LastSentAt { get; private set; }
 
     public static OtpChallenge Issue(OtpPurpose purpose, string targetEmail, Guid? userId, Guid? initiatedByUserId,
         byte[] codeHash, DateTime now, TimeSpan lifetime, byte[]? encryptedPayload = null) => new()
     {
         Id = SequentialGuid.Create(), Purpose = purpose, TargetEmail = targetEmail,
         UserId = userId, InitiatedByUserId = initiatedByUserId, CodeHash = codeHash,
-        ExpiresAt = now + lifetime, PendingPayload = encryptedPayload, CreatedAt = now
+        ExpiresAt = now + lifetime, PendingPayload = encryptedPayload, CreatedAt = now, LastSentAt = now
     };
 
     public bool IsConsumed => ConsumedAt is not null;
     public bool IsExpired(DateTime now) => now >= ExpiresAt;
     public bool IsUsable(DateTime now) => !IsConsumed && !IsExpired(now);
     public bool CanResend(int maxResends) => ResendCount < maxResends;
+    /// <summary>True while a new code may not yet be sent for this challenge.</summary>
+    public bool IsInCooldown(DateTime now, TimeSpan cooldown) => now < LastSentAt + cooldown;
 
     public void RegisterFailedAttempt() { if (AttemptCount < byte.MaxValue) AttemptCount++; }
 
@@ -53,6 +57,7 @@ public sealed class OtpChallenge
     {
         CodeHash = newCodeHash;
         ExpiresAt = now + lifetime;
+        LastSentAt = now;
         ResendCount++;
     }
 }

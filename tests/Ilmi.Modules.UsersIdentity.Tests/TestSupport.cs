@@ -30,12 +30,27 @@ public sealed class RecordingEmailSender : IIdentityEmailSender
     public OtpPurpose? LastOtpPurpose { get; private set; }
     public string? LastPassword { get; private set; }
     public int OtpCount { get; private set; }
+    /// <summary>The address each email was sent to, exactly as the flow passed it.</summary>
+    public string? LastOtpRecipient { get; private set; }
+    public string? LastPasswordRecipient { get; private set; }
+    public TimeSpan? LastLifetime { get; private set; }
+    /// <summary>When set, the next sends fail like a provider outage would (nothing is recorded as delivered).</summary>
+    public Exception? OtpFailure { get; set; }
+    public Exception? PasswordFailure { get; set; }
 
     public Task SendOtpAsync(string email, OtpPurpose purpose, string code, TimeSpan lifetime, CancellationToken ct)
-    { LastOtp = code; LastOtpPurpose = purpose; OtpCount++; return Task.CompletedTask; }
+    {
+        if (OtpFailure is not null) throw OtpFailure;
+        LastOtp = code; LastOtpPurpose = purpose; LastOtpRecipient = email; LastLifetime = lifetime; OtpCount++;
+        return Task.CompletedTask;
+    }
 
     public Task SendGeneratedPasswordAsync(string email, string password, CancellationToken ct)
-    { LastPassword = password; return Task.CompletedTask; }
+    {
+        if (PasswordFailure is not null) throw PasswordFailure;
+        LastPassword = password; LastPasswordRecipient = email;
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class FakeExternalVerifier : IExternalIdentityVerifier
@@ -102,7 +117,7 @@ public sealed class TestApp : IAsyncDisposable
 
     public TestApp(SqlServerFixture db, Action<IdentitySecurityOptions>? tweak = null)
     {
-        Options = new IdentitySecurityOptions();
+        Options = new IdentitySecurityOptions { OtpResendCooldownSeconds = 0 };   // existing flows send back to back; cooldown tests set it explicitly
         tweak?.Invoke(Options);
         var services = new ServiceCollection();
         services.AddLogging();

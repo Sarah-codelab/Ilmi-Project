@@ -28,9 +28,12 @@ if (builder.Environment.IsDevelopment())
     crypto.PayloadEncryptionKey ??= Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }
 var security = config.GetSection("UsersIdentity:Security").Get<IdentitySecurityOptions>() ?? new IdentitySecurityOptions();
+// Email delivery (Brevo transactional API). Non-secret settings are in appsettings.json. Secrets, in user-secrets or environment variables:
+//   UsersIdentity:Email:Brevo:ApiKey and :FromAddress (a sender verified in Brevo). Empty ApiKey = not configured (HTTP 503).
+var brevo = config.GetSection("UsersIdentity:Email:Brevo").Get<BrevoEmailOptions>();
 
 builder.Services.AddUsersIdentityApplication(security);
-builder.Services.AddUsersIdentityInfrastructure(connectionString, crypto, security);
+builder.Services.AddUsersIdentityInfrastructure(connectionString, crypto, security, brevo);
 builder.Services.AddUsersIdentityPresentation();
 
 // ---- Other modules' persistence. One database, one schema per module. Each module may use its own connection string

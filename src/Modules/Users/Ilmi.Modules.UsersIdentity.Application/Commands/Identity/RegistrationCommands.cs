@@ -20,11 +20,14 @@ public sealed class RequestRegistrationValidator : AbstractValidator<RequestRegi
 {
     public RequestRegistrationValidator()
     {
-        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(250);
-        RuleFor(x => x.LastName).NotEmpty().MaximumLength(250);
+        // The same rule the domain and the database enforce (G13). Checked here so a bad name is refused BEFORE a code is emailed.
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(250).Must(User.IsName)
+            .WithMessage("The first name may contain only Arabic or English letters and spaces.");
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(250).Must(User.IsName)
+            .WithMessage("The last name may contain only Arabic or English letters and spaces.");
         RuleFor(x => x.Email).Must(EmailAddress.IsValid).WithMessage("A valid email address is required.");
         RuleFor(x => x.MobileCountryId).GreaterThan((short)0).WithMessage("The mobile country is required.");
-        RuleFor(x => x.MobileNationalNumber).Matches(@"^\d{4,15}$").WithMessage("The mobile number must be 4 to 15 digits.");
+        RuleFor(x => x.MobileNationalNumber).NotEmpty().Matches(@"^\d{4,15}$").WithMessage("The mobile number must be 4 to 15 digits.");
         RuleFor(x => x.DateOfBirth).NotEqual(default(DateOnly)).WithMessage("The date of birth is required.");
         RuleFor(x => x.Gender).IsInEnum().When(x => x.Gender.HasValue);
         RuleFor(x => x.Language).Must(l => Mapping.TryParseLanguage(l, out _)).WithMessage("The language must be 'ar' or 'en'.");
@@ -54,7 +57,11 @@ public sealed class RequestRegistrationHandler(
 }
 
 // ============================================================ verify email -> create account, generated password by email
-public sealed record VerifyRegistrationCommand(string Email, string Code) : ICommand<RegisteredDto>;
+public sealed record VerifyRegistrationCommand(string Email, string Code) : ICommand<RegisteredDto>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"VerifyRegistrationCommand {{ Email = {Email}, Code = *** }}";
+}
 
 public sealed class VerifyRegistrationValidator : AbstractValidator<VerifyRegistrationCommand>
 {
@@ -103,7 +110,11 @@ public sealed class VerifyRegistrationHandler(
 public sealed record RegisterWithExternalProviderCommand(
     ExternalProvider Provider, string IdToken, string FirstName, string LastName, short MobileCountryId, string MobileNationalNumber,
     DateOnly DateOfBirth, Gender? Gender, bool NewsletterOptIn, List<short>? DisabilityTypeIds,
-    string Language, bool AcceptedTerms, ClientType ClientType, string? DeviceId) : ICommand<SessionDto>;
+    string Language, bool AcceptedTerms, ClientType ClientType, string? DeviceId) : ICommand<SessionDto>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"RegisterWithExternalProviderCommand {{ Provider = {Provider}, IdToken = ***, ClientType = {ClientType}, DeviceId = {DeviceId} }}";
+}
 
 public sealed class RegisterWithExternalProviderValidator : AbstractValidator<RegisterWithExternalProviderCommand>
 {

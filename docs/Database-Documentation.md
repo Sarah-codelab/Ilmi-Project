@@ -95,7 +95,7 @@ Result of comparing all 43 tables (363 columns) with the live schema produced by
 | D3 | Extra indexes (foreign-key support) | Not listed | 13 additional indexes: `IX_exhibitions_node_id`, `ix_notifications_template_code`, `ix_notification_deliveries_template_code`, `IX_user_rule_history_changed_by_user_id`, `IX_user_rule_history_from_rule_id`, `IX_user_rule_history_to_rule_id`, `IX_users_created_by_user_id`, `IX_users_updated_by_user_id`, `ix_support_tickets_ticket_type_id`, `ix_support_tickets_status_code`, `ix_user_rule_assignments_assigned_by`, `ix_external_user_profiles_terms_accepted_by`, `ix_otp_challenges_initiated_by_user_id`. |
 | D4 | Defaults and identity not stated in the design | `verification_lockouts.updated_at` has no default; `cms.update_categories.id` is only `smallint` PK | `verification_lockouts.updated_at` defaults to `SYSUTCDATETIME()`; `cms.update_categories.id` is an `IDENTITY` column. All other defaults named in the design (`created_at`, `updated_at`, `attempt_count`, `is_read`, `account_status`, `is_active`, the opt-ins, `ticket_number`, `status_code`) match. |
 | D5 | Stray database defaults (**resolved**) | None | **Resolved by migration `AlignDefaultsAndIdentityKeyLengths`:** the 16 placeholder defaults (empty string, 0, empty GUID, `0001-01-01`) that `AlignWithDbReferenceRev3` created on NOT NULL columns of `users.users`, `external_user_profiles`, `rules`, `verification_lockouts`, `login_audit` and `user_sessions` are dropped. The users schema now has 17 default constraints, all stated in the design or the EF model. |
-| D6 | Seed data | Countries (63, DDL03), ticket types (5, DDL01), notification templates (MSG001–MSG005), about 20 system settings, 4 disability types, 5 Rules (Arabic names confirmed), `Submitted` status | Seeded: `platform.system_settings` 9 rows; `users.disability_types` 4 rows; `users.rules` 5 rows (`name_ar` NULL); `support.ticket_statuses` 1 row (`Submitted`). **Empty:** `platform.country_calling_codes`, `support.ticket_types`, `notifications.notification_templates`, `users.avatars`, `cms.update_categories`. The seeded rows are listed in each table's Implementation block. |
+| D6 | Seed data | Countries (63, DDL03), ticket types (5, DDL01), notification templates (MSG001–MSG005), about 20 system settings, 4 disability types, 5 Rules (Arabic names confirmed), `Submitted` status | Seeded: `platform.country_calling_codes` 245 rows (migration `SeedCountryCallingCodes`, all countries and territories, not the 63 of DDL03: see its Implementation block); `platform.system_settings` 9 rows; `users.disability_types` 4 rows; `users.rules` 5 rows (`name_ar` NULL); `support.ticket_statuses` 1 row (`Submitted`). **Empty:** `support.ticket_types`, `notifications.notification_templates`, `users.avatars`, `cms.update_categories`. The seeded rows are listed in each table's Implementation block. |
 | D7 | Self-references of `users.users` | `created_by_user_id` and `updated_by_user_id` are foreign keys (self) | Implemented as designed. An earlier version of this document wrongly showed them as plain columns; corrected. |
 | D8 | Object names | Not specified | Module-owned indexes are `ux_*` (unique) and `ix_*`; CHECKs are `ck_*` (`CK_rules_age_range` as in the design); foreign keys are `FK_<table>_<referenced table>_<column>`; primary keys are `PK_<table>`. Identity-created indexes keep Identity-style names (`RoleNameIndex`, `IX_user_roles_role_id`, `IX_user_claims_user_id`, `IX_role_claims_role_id`). |
 | D9 | Collation | `qr_code` uses `Latin1_General_100_BIN2` | As designed. `locale` (Cms) and `language` (`user_settings`) use the database default collation (`SQL_Latin1_General_CP1_CI_AS` on the test server). |
@@ -341,7 +341,7 @@ none inside the module. One logical reference to Users & Identity (`updated_by_u
 
 **Purpose / description (from source):**
 
-**Purpose:** the 63 countries from the SRS list DDL03, with their international calling code and the allowed length of a national mobile number. It feeds the country dropdown on registration and Contact Us, and validates mobile numbers (GSR017).
+**Purpose:** the countries and territories offered for a mobile number (the design names the 63 of SRS list DDL03; the seeded list is wider, see Implementation), with their international calling code and the allowed length of a national mobile number. It feeds the country dropdown on registration and Contact Us, and validates mobile numbers (GSR017).
 
 **Attributes:**
 
@@ -378,8 +378,8 @@ none inside the module. Referenced **logically** by `users.external_user_profile
 - **Foreign keys:** none (references to other modules are logical)
 - **Unique indexes:** `ux_country_calling_codes_default` (is_default) WHERE ([is_default]=(1)); `ux_country_calling_codes_name_en` (name_en)
 - **CHECK constraints:** `ck_country_calling_codes_length`
-- **Seed data present:** none (the table is created empty)
-- **Difference from the design:** the design says the table holds the 63 countries of SRS list DDL03; the implementation seeds none (the list is not in the repository).
+- **Seed data present:** 245 rows, added by migration `SeedCountryCallingCodes` (`CountryCallingCodeSeed.cs`, `HasData`): every ISO 3166 country and territory with its own assigned calling code, 206 distinct codes (shared codes kept: `+1` 25 regions, `+44` 4, `+590` 3, `+61` 3, and 8 codes shared by two). Saudi Arabia is id 1 and the only default row; the rest are alphabetical by English name from id 2, `sort_order` = id, all active. Sources: Google libphonenumber metadata (Python port `phonenumbers` 9.0.44) for calling codes, national **mobile** number length range and example (digits without the code); Unicode CLDR 49 (Babel 2.19.0) for the English and Arabic names. Excluded: non-geographic codes (+800, +808, +870, +878, +881, +882, +883, +888, +979) and Antarctica. Ids are stored by other modules and must never change; new countries take the next free id.
+- **Difference from the design:** the design says the table holds the 63 countries of SRS list DDL03. That list is not in the repository, so the implementation seeds all 245 regions instead and uses its own ids (only Saudi Arabia = 1 matches). **Open:** which of them the dropdown should offer (deactivate the others with `is_active = 0` in a later migration) and whether the SRS row numbers must be kept as ids; both need the SRS list.
 
 <a id="t-platform_attachments"></a>
 ### 1.3 `platform.attachments`
@@ -1000,7 +1000,8 @@ The last four columns (`provider_email`, `is_private_relay`, `created_at`, `last
 | `resend_count` | `tinyint` | No | No | No | `0` | How many times the user asked to resend. Limited by `otp.max_resends`. |
 | `consumed_at` | `datetime2(3)` | No | No | Yes | Not Specified | When the code was used successfully. A consumed code cannot be used again (single use). NULL = not used yet. |
 | `pending_payload` | `varbinary(max)` | No | No | Yes | Not Specified | **Encrypted** form data waiting for the code (for example the registration form). Cleared once used. NULL when there is nothing to keep. |
-| `created_at` | `datetime2(3)` | No | No | No | SYSUTCDATETIME() (section 0.2) | When the code was sent. |
+| `created_at` | `datetime2(3)` | No | No | No | SYSUTCDATETIME() (section 0.2) | When the challenge was created (the first code was sent). |
+| `last_sent_at` | `datetime2(3)` | No | No | No | SYSUTCDATETIME() | When a code was last sent for this challenge: creation or the latest resend. Drives the resend cooldown and the request-window limit. Added by migration `AddOtpChallengeLastSentAt` (existing rows are set to `created_at`). |
 
 **Constraints:**
 
@@ -1008,7 +1009,7 @@ The last four columns (`provider_email`, `is_private_relay`, `created_at`, `last
 
 **Indexes:**
 
-IX `(target_email, purpose, created_at DESC)` to find the latest challenge for an address; IX `(expires_at)` for the clean-up job; IX `(user_id)` for the FK.
+IX `(target_email, purpose, created_at DESC)` to find the latest challenge for an address; IX `(target_email, last_sent_at)` to count the codes sent to an address in the request window; IX `(expires_at)` for the clean-up job; IX `(user_id)` for the FK.
 
 **Relationships:**
 
@@ -1018,9 +1019,9 @@ IX `(target_email, purpose, created_at DESC)` to find the latest challenge for a
 
 - **Primary key:** `PK_otp_challenges` (id)
 - **Foreign keys:** `FK_otp_challenges_users_initiated_by_user_id` (initiated_by_user_id) → `users.users(id)` NO ACTION; `FK_otp_challenges_users_user_id` (user_id) → `users.users(id)` NO ACTION
-- **Other indexes:** `ix_otp_challenges_expires_at` (expires_at); `ix_otp_challenges_initiated_by_user_id` (initiated_by_user_id) — **not in the design (supports a foreign key)**; `ix_otp_challenges_target_purpose_created` (target_email, purpose, created_at DESC); `ix_otp_challenges_user_id` (user_id)
+- **Other indexes:** `ix_otp_challenges_expires_at` (expires_at); `ix_otp_challenges_initiated_by_user_id` (initiated_by_user_id) — **not in the design (supports a foreign key)**; `ix_otp_challenges_target_last_sent` (target_email, last_sent_at) — **not in the design (request-window limit)**; `ix_otp_challenges_target_purpose_created` (target_email, purpose, created_at DESC); `ix_otp_challenges_user_id` (user_id)
 - **CHECK constraints:** `ck_otp_challenges_purpose`
-- **Column defaults:** `attempt_count` = `0`; `resend_count` = `0`; `created_at` = `SYSUTCDATETIME()`
+- **Column defaults:** `attempt_count` = `0`; `resend_count` = `0`; `created_at` = `SYSUTCDATETIME()`; `last_sent_at` = `SYSUTCDATETIME()`
 
 <a id="t-users_verification_lockouts"></a>
 ### 2.14 `users.verification_lockouts`

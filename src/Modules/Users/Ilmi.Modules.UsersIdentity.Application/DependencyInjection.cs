@@ -13,7 +13,9 @@ public static class DependencyInjection
     public static IServiceCollection AddUsersIdentityApplication(this IServiceCollection services, IdentitySecurityOptions? options = null)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton(options ?? new IdentitySecurityOptions());
+        options ??= new IdentitySecurityOptions();
+        options.ValidateOtp();                       // startup validation: a bad OTP setting stops the host, not the first user
+        services.AddSingleton(options);
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Scoped, includeInternalTypes: true);
 
         // command / query handlers

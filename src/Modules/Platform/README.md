@@ -6,8 +6,7 @@ Schema: `platform`.
 | Table | Purpose |
 |---|---|
 | `system_settings` | Runtime configuration (OTP limits, lock durations, pending-activation minutes, ticket limits, job intervals) |
-| `country_calling_codes` | 63 countries: calling code, number length range, default (moved here from the old Settings module) |
-| `attachments` | One row per uploaded file, shared by every module ([specs/001-attachments](../../../specs/001-attachments/spec.md)) |
+| `country_calling_codes` | 245 countries and territories: calling code (shared codes allowed), mobile number length range, default Saudi Arabia (moved here from the old Settings module) |
 
 Not owned here, on purpose:
 - **Accessibility modes** are managed by the Frontend only. There is no table, entity, repository or configuration for them.
@@ -42,4 +41,4 @@ All endpoints need a session (`IlmiSession` bearer token, registered by Users & 
   - **Every other environment** answers 503 `integration.not_configured` until a production adapter exists (future task F001).
 - Physical clean-up of deleted or orphan files is future task F002.
 
-Status: entities, EF Core configurations, migrations `InitialPlatform` and `AddAttachments` (generated, applied manually), DI extensions `AddPlatformApplication`, `AddPlatformInfrastructure`, `AddPlatformPresentation`, tests in `tests/Ilmi.Modules.Platform.Tests`. The 63-country seed (SRS DDL03) is pending: the SRS list is not in the repository.
+Status: entities, EF Core configurations, migrations `InitialPlatform` and `AddAttachments` (generated, applied manually), DI extensions `AddPlatformApplication`, `AddPlatformInfrastructure`, `AddPlatformPresentation`, tests in `tests/Ilmi.Modules.Platform.Tests`. The table is seeded by migration `SeedCountryCallingCodes` (245 regions from libphonenumber and CLDR, see `CountryCallingCodeSeed.cs`). The SRS list DDL03 (63 countries) is not in the repository: which countries the dropdown should offer, and whether the SRS row numbers must be the ids, is still open.

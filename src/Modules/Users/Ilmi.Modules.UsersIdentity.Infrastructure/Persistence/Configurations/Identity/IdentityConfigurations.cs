@@ -31,8 +31,10 @@ public sealed class OtpChallengeConfiguration : IEntityTypeConfiguration<OtpChal
         b.Property(x => x.PendingPayload).HasColumnType("varbinary(max)");                           // ciphertext bytes
         b.Property(x => x.AttemptCount).HasDefaultValue((byte)0);
         b.Property(x => x.ResendCount).HasDefaultValue((byte)0);
+        b.Property(x => x.LastSentAt).HasDefaultValueSql("SYSUTCDATETIME()");
         b.Property(x => x.InitiatedByUserId).HasColumnName("initiated_by_user_id");
         b.Property(x => x.UserId).HasColumnName("user_id");
+        b.HasIndex(x => new { x.TargetEmail, x.LastSentAt }).HasDatabaseName("ix_otp_challenges_target_last_sent");
         b.HasIndex(x => new { x.TargetEmail, x.Purpose, x.CreatedAt }).IsDescending(false, false, true).HasDatabaseName("ix_otp_challenges_target_purpose_created");
         b.HasIndex(x => x.ExpiresAt).HasDatabaseName("ix_otp_challenges_expires_at");
         b.HasIndex(x => x.UserId).HasDatabaseName("ix_otp_challenges_user_id");

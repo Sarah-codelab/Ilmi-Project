@@ -39,7 +39,7 @@ public sealed class SystemSettingConfiguration : IEntityTypeConfiguration<System
     private static SystemSetting S(string key, string value, SettingValueType type, string description) => new(key, value, type, description, SeedTime);
 }
 
-/// <summary>platform.country_calling_codes. No seed: the 63 countries of SRS list DDL03 are not in the repository.</summary>
+/// <summary>platform.country_calling_codes. Seeded from <see cref="CountryCallingCodeSeed"/> (all countries and territories, shared codes included).</summary>
 public sealed class CountryCallingCodeConfiguration : IEntityTypeConfiguration<CountryCallingCode>
 {
     public void Configure(EntityTypeBuilder<CountryCallingCode> b)
@@ -53,6 +53,7 @@ public sealed class CountryCallingCodeConfiguration : IEntityTypeConfiguration<C
         b.Property(x => x.Example).HasMaxLength(20).IsUnicode(false);
         b.HasIndex(x => x.NameEn).IsUnique().HasDatabaseName("ux_country_calling_codes_name_en");
         b.HasIndex(x => x.IsDefault).IsUnique().HasFilter("[is_default] = 1").HasDatabaseName("ux_country_calling_codes_default");
+        b.HasData(CountryCallingCodeSeed.All);
     }
 }
 

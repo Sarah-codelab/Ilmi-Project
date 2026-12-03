@@ -440,7 +440,8 @@ Application/
 ### 6.6 External services **[Established]**
 - Adapters for external systems and security primitives live in `Infrastructure/ExternalServices/` and implement Application ports (`SecurePasswordGenerator`, `OtpCodeService`, `TokenService`, `AesGcmPayloadProtector`, `EcdsaQuickLoginCrypto`, `UserAccountManager`).
 - Secrets come from user-secrets or environment variables and are bound to an options object by the Host (`IdentityCryptoOptions`). Do not commit them.
-- An integration that is not yet configured fails loudly (`ExternalIntegrationException`), never silently.
+- An integration that is not yet configured fails loudly (`ExternalIntegrationException`), never silently. The email adapter is chosen by configuration: `BrevoIdentityEmailSender` when `UsersIdentity:Email:Brevo:ApiKey` is set, otherwise `UnconfiguredEmailSender`.
+- A decision that must be exact under parallel requests (OTP attempts, cooldown, limits) takes the per-email lock `IOtpRepository.LockVerificationScopeAsync` inside `IUnitOfWork.ExecuteInTransactionAsync` and reads its state after taking it. Do not read, count and save without it.
 
 ### 6.7 Infrastructure dependency registration **[Established]**
 See [section 2.6](#26-dependency-injection-and-module-registration-established). Each module registers its own DbContext, interceptor and repositories in its `Add<Module>Infrastructure` method.
@@ -448,7 +449,7 @@ See [section 2.6](#26-dependency-injection-and-module-registration-established).
 ### 6.8 Packages and versions
 - **[Established]** Target `net10.0`. Packages are **pinned to the .NET 10 line** (EF Core 10.0.15, FluentValidation 12.2.0, Swashbuckle.AspNetCore 10.3.1). The README says the newest "latest" NuGet packages target .NET 11, so do not upgrade past the 10.x line.
 - **[Established]** Each project's `.csproj` sets `TargetFramework`, `ImplicitUsings` and `Nullable` itself. There is no `Directory.Build.props`.
-- Packages by layer: Domain, Contracts and SharedKernel have **none**. Application has FluentValidation. Infrastructure has EF Core and Identity.EntityFrameworkCore. Presentation uses `Microsoft.AspNetCore.App`. Only the Host has Swashbuckle.
+- Packages by layer: Domain, Contracts and SharedKernel have **none**. Application has FluentValidation. Infrastructure has EF Core and Identity.EntityFrameworkCore (email delivery uses the Brevo HTTP API through `HttpClient`, no package). Presentation uses `Microsoft.AspNetCore.App`. Only the Host has Swashbuckle.
 
 ---
 
@@ -533,6 +534,7 @@ See [sections 4.6, 5.5 and 7.6](#46-domain-errors-and-business-rules-established
 
 ### 8.5 Logging
 - **Established security rules:** never log OTP codes, passwords, tokens, keys or payloads. Mask emails where they are stored for audit (`LoginAudit.EmailMasked`).
+- A command record that carries a secret (a password, an OTP code, an ID token, a signature) overrides `ToString()` to print `***` for it. Controllers bind the command records directly and ASP.NET logs action arguments with `ToString()` at Trace level, so the default record output would write the secret to the log (test `API-008` guards this).
 
 ### 8.6 Time **[Established]**
 - All instants are **UTC** `DateTime`. Application code uses `TimeProvider` (injected). Domain code takes `now` as a parameter. The database stores `datetime2(3)` and default `SYSUTCDATETIME()`.

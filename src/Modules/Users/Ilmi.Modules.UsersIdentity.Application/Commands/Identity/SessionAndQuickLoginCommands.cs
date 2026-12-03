@@ -116,7 +116,11 @@ public sealed class RequestQuickLoginChallengeHandler(
 }
 
 /// <summary>The device signs <c>challenge bytes + UTF-8(deviceId)</c> with its private key (ES256, DER signature).</summary>
-public sealed record QuickLoginCommand(string DeviceId, string Challenge, string Signature) : ICommand<SessionDto>;
+public sealed record QuickLoginCommand(string DeviceId, string Challenge, string Signature) : ICommand<SessionDto>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"QuickLoginCommand {{ DeviceId = {DeviceId}, Challenge = ***, Signature = *** }}";
+}
 
 public sealed class QuickLoginValidator : AbstractValidator<QuickLoginCommand>
 {

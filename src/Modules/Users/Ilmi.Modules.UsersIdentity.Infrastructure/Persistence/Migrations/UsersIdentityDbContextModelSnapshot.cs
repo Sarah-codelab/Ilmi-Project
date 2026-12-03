@@ -413,6 +413,12 @@ namespace Ilmi.Modules.UsersIdentity.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("initiated_by_user_id");
 
+                    b.Property<DateTime>("LastSentAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("last_sent_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
                     b.Property<byte[]>("PendingPayload")
                         .HasColumnType("varbinary(max)")
                         .HasColumnName("pending_payload");
@@ -450,6 +456,9 @@ namespace Ilmi.Modules.UsersIdentity.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_otp_challenges_user_id");
+
+                    b.HasIndex("TargetEmail", "LastSentAt")
+                        .HasDatabaseName("ix_otp_challenges_target_last_sent");
 
                     b.HasIndex("TargetEmail", "Purpose", "CreatedAt")
                         .IsDescending(false, false, true)

@@ -196,8 +196,8 @@ public sealed class User : IAuditable
 
     public bool HasRule(short ruleId) => CurrentRule?.RuleId == ruleId;
 
-    /// <summary>Arabic or English letters and spaces only (G13), at most 250 characters.</summary>
-    private static bool IsName(string? value) =>
+    /// <summary>Arabic or English letters and spaces only (G13), at most 250 characters. Public so the registration form can apply the same rule up front.</summary>
+    public static bool IsName(string? value) =>
         !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= 250 &&
         value.Trim().All(c => c == ' ' || (c is >= 'A' and <= 'Z') || (c is >= 'a' and <= 'z') || (c is >= 'ء' and <= 'ي'));
 

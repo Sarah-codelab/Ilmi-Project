@@ -12,6 +12,8 @@ public static class IdentityErrors
     public static readonly Error OtpInvalid = Error.Validation("otp.invalid_or_expired", "The verification code is invalid or has expired.");
     public static readonly Error OtpLocked = Error.Locked("otp.locked", "Too many failed attempts. Verification is temporarily locked.");
     public static readonly Error OtpResendLimit = Error.Validation("otp.resend_limit_reached", "The maximum number of resends has been reached.");
+    public static readonly Error OtpCooldown = Error.Validation("otp.resend_cooldown", "Please wait before requesting another verification code.");
+    public static readonly Error OtpRequestLimit = Error.Validation("otp.request_limit_reached", "Too many verification codes were requested. Try again later.");
     public static readonly Error OtpNothingToResend = Error.NotFound("otp.nothing_to_resend", "There is no verification to resend.");
     public static readonly Error EmailTaken = Error.Conflict("registration.email_taken", "This email address is already registered.");
     public static readonly Error MobileTaken = Error.Conflict("registration.mobile_taken", "This mobile number is already in use.");

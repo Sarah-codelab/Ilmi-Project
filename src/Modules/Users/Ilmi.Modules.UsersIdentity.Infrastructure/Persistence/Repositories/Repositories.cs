@@ -73,6 +73,32 @@ public sealed class OtpRepository(UsersIdentityDbContext db) : IOtpRepository
         db.OtpChallenges.Where(c => c.Purpose == purpose && c.TargetEmail == targetEmail)
             .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).FirstOrDefaultAsync(ct);
 
+    public async Task<int> CountRecentSendsAsync(string targetEmail, DateTime since, CancellationToken ct)
+    {
+        // Few rows per email and window (indexed by target_email, last_sent_at); summed here because EF cannot SUM a byte column.
+        var resends = await db.OtpChallenges.AsNoTracking().Where(c => c.TargetEmail == targetEmail && c.LastSentAt >= since)
+            .Select(c => c.ResendCount).ToListAsync(ct);
+        return resends.Sum(r => r + 1);
+    }
+
+    /// <summary>sp_getapplock with a transaction owner: released automatically at commit or rollback, no row has to exist.</summary>
+    public async Task LockVerificationScopeAsync(VerificationScope scope, string scopeKey, CancellationToken ct)
+    {
+        var result = new SqlParameter("@result", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+        await db.Database.ExecuteSqlRawAsync(
+            "EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000",
+            [result, new SqlParameter("@resource", $"ilmi.verification:{scope}:{scopeKey}")], ct);
+        if ((int)result.Value < 0) throw new InvalidOperationException($"The verification lock could not be taken (sp_getapplock returned {result.Value}).");
+    }
+
+    public async Task<bool> TryConsumeAsync(Guid challengeId, DateTime now, CancellationToken ct) =>
+        await db.OtpChallenges.Where(c => c.Id == challengeId && c.ConsumedAt == null && c.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ConsumedAt, (DateTime?)now).SetProperty(c => c.PendingPayload, (byte[]?)null), ct) == 1;
+
+    public async Task SupersedeActiveAsync(OtpPurpose purpose, string targetEmail, DateTime now, CancellationToken ct) =>
+        await db.OtpChallenges.Where(c => c.Purpose == purpose && c.TargetEmail == targetEmail && c.ConsumedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ConsumedAt, (DateTime?)now).SetProperty(c => c.PendingPayload, (byte[]?)null), ct);
+
     public Task<VerificationLockout?> GetLockoutAsync(VerificationScope scope, string scopeKey, CancellationToken ct) =>
         db.VerificationLockouts.FirstOrDefaultAsync(l => l.Scope == scope && l.ScopeKey == scopeKey, ct);
 }

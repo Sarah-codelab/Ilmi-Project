@@ -11,7 +11,11 @@ using Ilmi.SharedKernel.Domain;
 namespace Ilmi.Modules.UsersIdentity.Application.Commands.Identity;
 
 // ============================================================ step 1: email + password -> email OTP (UC003)
-public sealed record LoginWithPasswordCommand(string Email, string Password, ClientType ClientType = ClientType.Web) : ICommand<OtpRequestedDto>;
+public sealed record LoginWithPasswordCommand(string Email, string Password, ClientType ClientType = ClientType.Web) : ICommand<OtpRequestedDto>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"LoginWithPasswordCommand {{ Email = {Email}, Password = ***, ClientType = {ClientType} }}";
+}
 
 public sealed class LoginWithPasswordValidator : AbstractValidator<LoginWithPasswordCommand>
 {
@@ -66,7 +70,11 @@ public sealed class LoginWithPasswordHandler(
 }
 
 // ============================================================ step 2: email OTP -> session
-public sealed record VerifyLoginOtpCommand(string Email, string Code, ClientType ClientType, string? DeviceId) : ICommand<SessionDto>;
+public sealed record VerifyLoginOtpCommand(string Email, string Code, ClientType ClientType, string? DeviceId) : ICommand<SessionDto>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"VerifyLoginOtpCommand {{ Email = {Email}, Code = ***, ClientType = {ClientType}, DeviceId = {DeviceId} }}";
+}
 
 public sealed class VerifyLoginOtpValidator : AbstractValidator<VerifyLoginOtpCommand>
 {
@@ -115,7 +123,11 @@ public sealed class VerifyLoginOtpHandler(
 }
 
 // ============================================================ Google / Apple sign-in: no OTP (UC003 ALT001)
-public sealed record LoginWithExternalProviderCommand(ExternalProvider Provider, string IdToken, ClientType ClientType, string? DeviceId) : ICommand<SessionDto>;
+public sealed record LoginWithExternalProviderCommand(ExternalProvider Provider, string IdToken, ClientType ClientType, string? DeviceId) : ICommand<SessionDto>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"LoginWithExternalProviderCommand {{ Provider = {Provider}, IdToken = ***, ClientType = {ClientType}, DeviceId = {DeviceId} }}";
+}
 
 public sealed class LoginWithExternalProviderValidator : AbstractValidator<LoginWithExternalProviderCommand>
 {

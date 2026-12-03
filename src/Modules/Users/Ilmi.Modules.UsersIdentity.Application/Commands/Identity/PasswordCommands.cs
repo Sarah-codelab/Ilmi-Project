@@ -35,7 +35,11 @@ public sealed class RequestPasswordResetHandler(
 }
 
 // ============================================================ forgot password: code + new password
-public sealed record ResetPasswordCommand(string Email, string Code, string NewPassword) : ICommand<Unit>;
+public sealed record ResetPasswordCommand(string Email, string Code, string NewPassword) : ICommand<Unit>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"ResetPasswordCommand {{ Email = {Email}, Code = ***, NewPassword = *** }}";
+}
 
 public sealed class ResetPasswordValidator : AbstractValidator<ResetPasswordCommand>
 {
@@ -73,7 +77,11 @@ public sealed class ResetPasswordHandler(
 }
 
 // ============================================================ change password while signed in (UC008)
-public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Unit>;
+public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Unit>
+{
+    // The default record ToString prints every property. ASP.NET logs action arguments with it at Trace level, so secrets are redacted here.
+    public override string ToString() => $"ChangePasswordCommand {{ CurrentPassword = ***, NewPassword = *** }}";
+}
 
 public sealed class ChangePasswordValidator : AbstractValidator<ChangePasswordCommand>
 {

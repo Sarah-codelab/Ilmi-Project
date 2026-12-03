@@ -62,6 +62,25 @@ public interface IOtpRepository
 {
     void Add(OtpChallenge challenge);
     Task<OtpChallenge?> GetLatestAsync(OtpPurpose purpose, string targetEmail, CancellationToken ct);
+    /// <summary>
+    /// Codes sent to this email (any purpose) in the window starting at <paramref name="since"/>: for every challenge last sent in the
+    /// window, its creation plus its resends. A challenge whose earlier sends fall outside the window is still counted whole, so this
+    /// is a conservative upper bound (never lets more than the limit through).
+    /// </summary>
+    Task<int> CountRecentSendsAsync(string targetEmail, DateTime since, CancellationToken ct);
+    /// <summary>
+    /// Atomic single-use consumption: one conditional UPDATE (not consumed, not expired). Returns false when another request consumed
+    /// the challenge first, so a code can never be accepted twice, even under concurrent requests. Wipes the stored payload.
+    /// </summary>
+    Task<bool> TryConsumeAsync(Guid challengeId, DateTime now, CancellationToken ct);
+    /// <summary>
+    /// Takes an exclusive database lock for this scope (an email's OTP decisions) until the surrounding transaction ends. Must be called
+    /// inside <see cref="IUnitOfWork.ExecuteInTransactionAsync"/>. Requests for the same scope then run one after another, which makes
+    /// the read-modify-write of the attempt, lockout, cooldown and request counters exact under parallel requests.
+    /// </summary>
+    Task LockVerificationScopeAsync(VerificationScope scope, string scopeKey, CancellationToken ct);
+    /// <summary>Retires every unconsumed challenge of this email and purpose, so only the code about to be issued can verify.</summary>
+    Task SupersedeActiveAsync(OtpPurpose purpose, string targetEmail, DateTime now, CancellationToken ct);
     void Add(VerificationLockout lockout);
     Task<VerificationLockout?> GetLockoutAsync(VerificationScope scope, string scopeKey, CancellationToken ct);
 }
@@ -144,7 +163,7 @@ public interface IIdentityEmailSender
 }
 
 /// <summary>Thrown by adapters whose external integration is not configured yet. Surfaced as HTTP 503.</summary>
-public sealed class ExternalIntegrationException(string integration, string message) : Exception(message)
+public sealed class ExternalIntegrationException(string integration, string message, Exception? cause = null) : Exception(message, cause)
 {
     public string Integration { get; } = integration;
 }
