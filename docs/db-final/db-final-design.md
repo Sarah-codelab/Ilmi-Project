@@ -158,7 +158,7 @@ One row per uploaded file, for any module. The file itself is in object storage;
 | deleted_at | datetime2(3) | yes | | |
 | deleted_by_user_id | uniqueidentifier | yes | | **logical →** users.users |
 
-Constraints: `CK_attachments_size_bytes` (`size_bytes > 0`); `CK_attachments_soft_delete` (`(is_deleted = 0 AND deleted_at IS NULL AND deleted_by_user_id IS NULL) OR (is_deleted = 1 AND deleted_at IS NOT NULL)`).
+Constraints: `ck_attachments_size_bytes` (`size_bytes > 0`); `ck_attachments_soft_delete` (`(is_deleted = 0 AND deleted_at IS NULL AND deleted_by_user_id IS NULL) OR (is_deleted = 1 AND deleted_at IS NOT NULL)`).
 Indexes: UQ `storage_path`; IX `(uploaded_by_user_id, uploaded_at DESC)`; filtered IX `(sha256) WHERE sha256 IS NOT NULL`; filtered IX `(deleted_at) WHERE is_deleted = 1` for the storage clean-up job.
 No `updated_at` / `row_version`: the row is written once; the only later change is the soft delete.
 **Contracts:** `Platform.Contracts` exposes `IAttachmentDirectory` (for example `GetAsync(attachmentId)`, which returns the metadata, or null when the row is missing or soft-deleted). Because `support.ticket_attachments.attachment_id` has **no FK** (cross-module rule 1), Support **must** call it before it inserts a link row (section 9). Any future module that links files uses the same interface.
@@ -735,4 +735,4 @@ The polymorphic alternative (one table with `entity_type` + `entity_id`) was rej
 |---|---|
 | A9 | **Orphan files.** A file can be uploaded and never linked (the user leaves the form), or its link can be removed. Platform cannot see link tables in other schemas. Proposed: the owning module soft-deletes the attachment through `Platform.Contracts` when it removes a link, and a clean-up job removes never-linked uploads older than a configurable age. The exact rule is decided when the Worker jobs are built. |
 | A10 | Guest uploads have `uploaded_by_user_id = NULL`. Making sure a guest links only files they uploaded is an application concern (for example a short-lived upload token); nothing is stored for it in this design. |
-| A11 | No migration is written for this revision. Support's `InitialSupport` does not exist yet, so the link table goes straight into it. Platform's `InitialPlatform` must be regenerated with the new table (its files were lost anyway; see [db-implementation-plan.md](db-implementation-plan.md)). |
+| A11 | **Corrected 2026-12-03.** Platform's `InitialPlatform` migration exists and is not edited. `platform.attachments` is added by a separate migration, `20261203092711_AddAttachments` (specs/001-attachments). It is generated, but it is not applied automatically. Constraint and index names are lower case (`ck_`, `ux_`, `ix_`), as in Development-Guidelines §6.2. The Support link table (`support.ticket_attachments`) is not changed by that feature; ticket linking will be specified separately. |

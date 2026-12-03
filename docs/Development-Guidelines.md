@@ -12,7 +12,7 @@ This document contains only guidelines that are backed by the code:
 
 The code is the source of truth. If this document and the code disagree, the code wins and this document must be corrected (rule 10 of the [Mandatory Rules](#mandatory-rules-for-future-development)).
 
-Project status: only **Users & Identity** is implemented end to end (domain, application, persistence, API, tests). **Platform, Family, Notifications, Support and Cms** have a Domain, a DbContext, configurations and an initial migration. Their Application and Presentation projects are empty skeletons. For everything above the persistence layer, Users & Identity is the reference implementation.
+Project status: **Users & Identity** is implemented end to end (domain, application, persistence, API, tests). **Platform** has persistence plus one end-to-end feature, general attachments ([specs/001-attachments](../specs/001-attachments/spec.md)). **Family, Notifications, Support and Cms** have a Domain, a DbContext, configurations and an initial migration. Their Application and Presentation projects are empty skeletons. For everything above the persistence layer, Users & Identity is the reference implementation.
 
 ---
 
@@ -68,7 +68,7 @@ docs/
 | Module | Schema | Status |
 |---|---|---|
 | Users & Identity | `users` | Implemented |
-| Platform | `platform` | Persistence only. Exposes `ICountryDirectory` |
+| Platform | `platform` | Persistence + attachments API (`api/attachments`). Exposes `ICountryDirectory` and `IAttachmentDirectory` |
 | Family | `family` | Persistence only |
 | Notifications | `notifications` | Persistence only |
 | Support | `support` | Persistence only |
@@ -123,6 +123,7 @@ A new `ProjectReference` that breaks the table breaks the build. Do not edit the
 - **Established:** synchronous calls through a Contracts interface. The Contracts interface is declared in `Contracts/Services/I<Name>.cs`, and its implementation is **registered by the owning module**.
   - `IUserDirectory`, `IUserRuleService` and `IAddDependentLockout` are implemented in Users' **Application** (`Services/ContractServices.cs`).
   - `ICountryDirectory` is implemented in Platform's **Infrastructure** (`Repositories/CountryDirectory.cs`).
+  - `IAttachmentDirectory` is implemented in Platform's **Application** (`Services/AttachmentDirectory.cs`). It is an existence check; read authorization belongs to the module that links the attachment.
 - **Established:** Contracts expose DTOs and enums, **never entities**. Values are enum names as strings (for example `UserSummaryDto.UserType` is `"External"`).
 
 ### 2.5 Shared Kernel / Building Blocks **[Established]**
@@ -472,6 +473,11 @@ See [section 2.6](#26-dependency-injection-and-module-registration-established).
 - **The Application command/query record is the request body** (`[FromBody] LoginWithPasswordCommand`). **The Application DTO is the response body.** The README mentions `Requests` and `Responses` folders in Presentation, but **none exists**.
 - Do not return entities. Do not create a parallel request model unless approval is given.
 - Enums serialise as strings (`JsonStringEnumConverter` is added in Presentation DI).
+- **File endpoints are an exception** (approved 2026-12-03, `specs/001-attachments`):
+  - **Upload** uses `multipart/form-data`. The action binds `IFormFile` and maps it to a command that takes a `Stream`, the file name and the content type. `IFormFile` never reaches Application.
+  - **Download** returns the file bytes with `File(stream, contentType, fileName)`, not a JSON DTO, with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. The content type comes from the stored value, never from the client.
+  - Errors on both still use `ApiResults` (ProblemDetails).
+  - A size-limited upload needs a filter that answers **413** from `Content-Length` before the body is read, besides `[RequestSizeLimit]` and `[RequestFormLimits]`. Without it, MVC turns a form that fails to read, including Kestrel's own 413, into a 400. See `AttachmentsController.RejectLargerRequestsAttribute`.
 
 ### 7.3 API response structure
 - **Established:** success returns the DTO directly (`200 OK` with the DTO, `201 Created` with the DTO, `204 No Content` for commands returning `Unit`). There is **no response envelope**.
@@ -540,7 +546,7 @@ See [sections 4.6, 5.5 and 7.6](#46-domain-errors-and-business-rules-established
 - Keep the module README and `docs/` current when behaviour changes.
 
 ### 8.9 Testing **[Established]**
-- xUnit. `Ilmi.ArchitectureTests` (structure), `Ilmi.Modules.UsersIdentity.Tests` (`DomainTests`, `FlowTests`, `HttpFlowTests`, `PersistenceTests`), `Ilmi.IntegrationTests` (host smoke).
+- xUnit. `Ilmi.ArchitectureTests` (structure), `Ilmi.Modules.UsersIdentity.Tests` (`DomainTests`, `FlowTests`, `HttpFlowTests`, `PersistenceTests`), `Ilmi.Modules.Platform.Tests` (same shape, for attachments; the HTTP tests sign in through the real Users & Identity flow), `Ilmi.IntegrationTests` (host smoke).
 - Persistence and flow tests run against SQL Server LocalDB and apply the real migrations. They create and drop their own database (`ILMI_TEST_SQLSERVER` overrides the server).
 
 ### 8.10 Build and run
@@ -554,6 +560,7 @@ dotnet test Ilmi.sln
 ## 9. Checklists for common tasks
 
 **A new use case in a module**
+0. For a feature that spans layers or modules, write `specs/<NNN>-<name>/` first ([section 12](#12-feature-specs-specs-workflow)).
 1. Read this document, the module README and the Users & Identity use cases.
 2. Domain: add or extend entity behaviour and `*Errors` if a rule is involved.
 3. Application: add the command/query record, validator and handler in one file under `Commands|Queries/<Area>/`. Add any DTO and a `Mapping` extension. Add ports to `Abstractions/Ports.cs` only if something new is needed. Do not touch `DependencyInjection` unless a new service class is added (handlers and validators register themselves).
@@ -604,3 +611,32 @@ dotnet test Ilmi.sln
 8. Migrations are never applied automatically and applied migrations are never edited.
 9. UTC everywhere. Time is injected.
 10. Do not add patterns, packages or modules without approval, and update this document when one is approved.
+
+---
+
+## 12. Feature specs (`specs/` workflow)
+
+Every feature that adds or changes behaviour across layers or modules starts with a spec folder, written **before** any code.
+
+```text
+specs/<NNN>-<feature-name>/
+  spec.md    WHAT and WHY: goals, scope, out of scope, user stories with acceptance criteria,
+             requirements, open questions marked [NEEDS CLARIFICATION]. No technology details.
+  plan.md    HOW: a "Constitution check" table that maps each decision to a section of this document,
+             contracts, endpoints, data model, validation, migrations, risks. Any deviation is listed
+             for approval (Mandatory rule 6).
+  tasks.md   An ordered checklist per layer (Domain, Contracts, Application, Infrastructure,
+             Presentation, Tests, Docs). Each task names the guideline it follows.
+```
+
+Rules:
+1. `NNN` is a three-digit sequence (`001`, `002`, ...). Folder names are kebab-case.
+2. spec.md carries a status line: `**Status:** Draft | Approved | Implemented`.
+   - **Draft** while questions or deviations are open.
+   - **Approved** when spec.md has no open `[NEEDS CLARIFICATION]` item and every deviation in plan.md is approved.
+   - **Implemented** when every task is ticked and the success criteria are met.
+3. This document is the constitution. If a plan needs to break a rule here, the plan says so and waits for approval.
+4. Code starts only when the spec is **Approved**.
+5. Data changes follow the database design documents in `docs/db-final/`. The spec links to them and does not repeat them.
+6. When the feature is done, tick its tasks, set the status to **Implemented**, and update this document if an approved change was introduced (Mandatory rule 10).
+7. Small fixes inside one layer do not need a spec folder.

@@ -11,6 +11,7 @@ public sealed partial class PlatformDbContext(DbContextOptions<PlatformDbContext
     public const string Schema = "platform";
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
     public DbSet<CountryCallingCode> CountryCallingCodes => Set<CountryCallingCode>();
+    public DbSet<Attachment> Attachments => Set<Attachment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

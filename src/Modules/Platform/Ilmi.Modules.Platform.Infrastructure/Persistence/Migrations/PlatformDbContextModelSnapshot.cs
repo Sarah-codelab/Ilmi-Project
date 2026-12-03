@@ -23,6 +23,102 @@ namespace Ilmi.Modules.Platform.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Ilmi.Modules.Platform.Domain.Entities.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(150)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("deleted_by_user_id");
+
+                    b.Property<string>("FileExtension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("file_extension");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<byte[]>("Sha256")
+                        .HasColumnType("binary(32)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("storage_path");
+
+                    b.Property<string>("StoredFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("stored_file_name");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("uploaded_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("UploadedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("uploaded_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_attachments_deleted_at")
+                        .HasFilter("[is_deleted] = 1");
+
+                    b.HasIndex("Sha256")
+                        .HasDatabaseName("ix_attachments_sha256")
+                        .HasFilter("[sha256] IS NOT NULL");
+
+                    b.HasIndex("StoragePath")
+                        .IsUnique()
+                        .HasDatabaseName("ux_attachments_storage_path");
+
+                    b.HasIndex("UploadedBy", "UploadedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_attachments_uploaded_by_uploaded_at");
+
+                    b.ToTable("attachments", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_attachments_size_bytes", "[size_bytes] > 0");
+
+                            t.HasCheckConstraint("ck_attachments_soft_delete", "([is_deleted] = 0 AND [deleted_at] IS NULL AND [deleted_by_user_id] IS NULL) OR ([is_deleted] = 1 AND [deleted_at] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Ilmi.Modules.Platform.Domain.Entities.CountryCallingCode", b =>
                 {
                     b.Property<short>("Id")

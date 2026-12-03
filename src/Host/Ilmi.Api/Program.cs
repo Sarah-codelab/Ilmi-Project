@@ -2,7 +2,9 @@
 using Ilmi.Modules.Cms.Infrastructure;
 using Ilmi.Modules.Family.Infrastructure;
 using Ilmi.Modules.Notifications.Infrastructure;
+using Ilmi.Modules.Platform.Application;
 using Ilmi.Modules.Platform.Infrastructure;
+using Ilmi.Modules.Platform.Presentation;
 using Ilmi.Modules.Support.Infrastructure;
 using Ilmi.Modules.UsersIdentity.Application;
 using Ilmi.Modules.UsersIdentity.Infrastructure;
@@ -33,7 +35,16 @@ builder.Services.AddUsersIdentityPresentation();
 
 // ---- Other modules' persistence. One database, one schema per module. Each module may use its own connection string
 // (ConnectionStrings:Platform, :Notifications, :Family, :Cms, :Support); without one, the Users & Identity connection is used.
-builder.Services.AddPlatformInfrastructure(config.GetConnectionString("Platform") ?? connectionString);
+// Platform attachments: local file storage in Development only (Attachments:LocalStorage:RootPath, absolute, outside the web and
+// content roots; default: a folder under the OS temp folder). Every other environment answers 503 until a production adapter exists (F001).
+var localStorage = builder.Environment.IsDevelopment()
+    ? new LocalFileStorageOptions(
+        config["Attachments:LocalStorage:RootPath"] ?? Path.Combine(Path.GetTempPath(), "Ilmi", "attachments"),
+        builder.Environment.WebRootPath, builder.Environment.ContentRootPath)
+    : null;
+builder.Services.AddPlatformApplication();
+builder.Services.AddPlatformInfrastructure(config.GetConnectionString("Platform") ?? connectionString, localStorage);
+builder.Services.AddPlatformPresentation();
 builder.Services.AddNotificationsInfrastructure(config.GetConnectionString("Notifications") ?? connectionString);
 builder.Services.AddFamilyInfrastructure(config.GetConnectionString("Family") ?? connectionString);
 builder.Services.AddCmsInfrastructure(config.GetConnectionString("Cms") ?? connectionString);

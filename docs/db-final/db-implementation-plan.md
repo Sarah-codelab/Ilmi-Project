@@ -100,7 +100,7 @@ Each phase follows the same checklist (section 5) and ends with one migration na
 | Layer | Work |
 |---|---|
 | Domain | `SystemSetting`, `CountryCallingCode`, `Attachment` (revision 3; soft delete) |
-| Infrastructure | `PlatformDbContext`; configurations for all three tables (PK `setting_key`, CHECK `value_type`, filtered UQ `is_default`, UQ `name_en`, CHECK `min_length <= max_length`; for `attachments`: UQ `storage_path`, `CK_attachments_size_bytes`, `CK_attachments_soft_delete`, IX `(uploaded_by_user_id, uploaded_at DESC)`, filtered IX on `sha256` and on `deleted_at`) |
+| Infrastructure | `PlatformDbContext`; configurations for all three tables (PK `setting_key`, CHECK `value_type`, filtered UQ `is_default`, UQ `name_en`, CHECK `min_length <= max_length`; for `attachments`: UQ `storage_path`, `ck_attachments_size_bytes`, `ck_attachments_soft_delete`, IX `(uploaded_by_user_id, uploaded_at DESC)`, filtered IX on `sha256` and on `deleted_at`) |
 | Seed | All `system_settings` keys from design section 4 (input I5); 63 countries (input I1) via `HasData`. `attachments` has no seed |
 | Contracts | `ISystemSettings` (typed getters), `ICountryDirectory` (by id; validate national number length), **`IAttachmentDirectory`** (revision 3, see below) |
 | Migration | `InitialPlatform` |
